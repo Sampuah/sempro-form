@@ -1,4 +1,6 @@
 import { Elysia, t } from "elysia";
+import { generateSemproDoc } from "./services/document";
+import { eq } from "drizzle-orm";
 import { db } from "./db";
 import { registrations } from "./db/schema";
 
@@ -17,8 +19,17 @@ const app = new Elysia()
     async ({ body, set }) => {
       try {
         const [baru] = await db.insert(registrations).values(body).returning();
+        if (!baru) {
+          throw new Error("Gagal simpan");
+        }
+        const filePath = generateSemproDoc(baru);
+        const [updated] = await db
+          .update(registrations)
+          .set({ documentPath: filePath })
+          .where(eq(registrations.id, baru.id))
+          .returning();
         set.status = 201;
-        return baru;
+        return updated;
       } catch (error) {
         set.status = 409;
         return { message: "NIM sudah terdaftar" };
